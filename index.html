@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Prohlídky – Pojišťovací systém</title>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<style>* { margin:0; padding:0; box-sizing:border-box; } body { background:#0a0a0f; }</style>
+</head>
+<body>
+<style>
+#login-overlay{position:fixed;inset:0;background:#0a0a0f;display:flex;align-items:center;justify-content:center;z-index:99999;font-family:sans-serif;}
+</style>
+<div id="login-overlay">
+  <div style="background:#141418;border:1px solid #2a2a3a;border-radius:14px;padding:40px;width:100%;max-width:360px;box-shadow:0 24px 64px rgba(0,0,0,0.8);">
+    <div style="font-family:Georgia,serif;font-size:24px;font-weight:700;color:#f5c842;margin-bottom:8px;">Prohl&#237;dky</div>
+    <div style="font-size:13px;color:#606078;margin-bottom:28px;">Poji&#353;&#357;ovac&#237; syst&#233;m</div>
+    <div style="font-size:12px;color:#9898b8;margin-bottom:8px;text-transform:uppercase;letter-spacing:1.5px;">Heslo</div>
+    <input id="pass-input" type="password" placeholder="Zadejte heslo..."
+      style="width:100%;background:#22222e;border:1.5px solid #3a3a50;border-radius:9px;color:#eeeef8;font-size:15px;padding:12px 14px;outline:none;box-sizing:border-box;margin-bottom:8px;"
+      onkeydown="if(event.key==='Enter')checkPass()">
+    <div id="pass-error" style="color:#f87171;font-size:12px;margin-bottom:10px;min-height:18px;"></div>
+    <button onclick="checkPass()"
+      style="width:100%;background:#f5c842;border:none;border-radius:9px;color:#000;font-size:15px;font-weight:700;padding:13px;cursor:pointer;">
+      P&#345;ihl&#225;sit se
+    </button>
+  </div>
+</div>
+<script>
+function hashPass(s){let h=0;for(let i=0;i<s.length;i++){h=Math.imul(31,h)+s.charCodeAt(i)|0;}return Math.abs(h).toString(36);}
+var CORRECT=hashPass('Prohlidky2026');
+var AUTH_KEY='prohlidky_auth_v4';
+function unlock(){var el=document.getElementById('login-overlay');if(el)el.remove();}
+function checkPass(){
+  var val=document.getElementById('pass-input').value;
+  if(hashPass(val)===CORRECT){localStorage.setItem(AUTH_KEY,CORRECT);unlock();}
+  else{document.getElementById('pass-error').textContent='Nespr&#225;vn&#233; heslo';document.getElementById('pass-input').select();}
+}
+if(localStorage.getItem(AUTH_KEY)===CORRECT){document.addEventListener('DOMContentLoaded',unlock);}
+</script>
+
+<div id="root"></div>
+<script>
+const { useState, useEffect, useRef } = React;
+const C = {
+  bg: "#0a0a0f",
+  surface: "#12121a",
+  surface2: "#1a1a24",
+  surface3: "#22222e",
+  border: "#2a2a3a",
+  border2: "#3a3a50",
+  accent: "#f5c842",
+  accentDim: "rgba(245,200,66,0.12)",
+  accent2: "#60a5fa",
+  accent3: "#f87171",
+  text: "#eeeef8",
+  text2: "#9898b8",
+  text3: "#555570",
+  hav: "#60a5fa",
+  po: "#c084fc",
+  maj: "#34d399",
+  ppr: "#fb923c",
+  vstup: "#f472b6"
+};
+const TYP_COLOR = { hav: C.hav, po: C.po, maj: C.maj, ppr: C.ppr, vstup: C.vstup };
+const DEFAULT_SAZBY = [
+  { id: "hav_hav", typ: "hav", typName: "Havarijn\xED poji\u0161t\u011Bn\xED", podtyp: "HAV", cena: 700 },
+  { id: "hav_okno", typ: "hav", typName: "Havarijn\xED poji\u0161t\u011Bn\xED", podtyp: "\u010Celn\xED okno", cena: 440 },
+  { id: "hav_nas", typ: "hav", typName: "Havarijn\xED poji\u0161t\u011Bn\xED", podtyp: "N\xE1sledn\xE1 prohl\xEDdka", cena: 440 },
+  { id: "po_po", typ: "po", typName: "Povinn\xE9 ru\u010Den\xED", podtyp: "POV", cena: 700 },
+  { id: "po_nas", typ: "po", typName: "Povinn\xE9 ru\u010Den\xED", podtyp: "N\xE1sledn\xE1 prohl\xEDdka", cena: 440 },
+  { id: "maj_maj", typ: "maj", typName: "Majetek / Odpov\u011Bdnost", podtyp: "MAJ", cena: 700 },
+  { id: "maj_odp", typ: "maj", typName: "Majetek / Odpov\u011Bdnost", podtyp: "ODP", cena: 700 },
+  { id: "maj_okno", typ: "maj", typName: "Majetek / Odpov\u011Bdnost", podtyp: "\u010Celn\xED okno", cena: 440 },
+  { id: "maj_nas", typ: "maj", typName: "Majetek / Odpov\u011Bdnost", podtyp: "N\xE1sledn\xE1 prohl\xEDdka", cena: 440 },
+  { id: "ppr_ppr", typ: "ppr", typName: "Poji\u0161t\u011Bn\xED podnik. rizik", podtyp: "PPR", cena: 800 },
+  { id: "ppr_nas", typ: "ppr", typName: "Poji\u0161t\u011Bn\xED podnik. rizik", podtyp: "N\xE1sledn\xE1 prohl\xEDdka", cena: 440 },
+  { id: "vstup", typ: "vstup", typName: "Vstupn\xED prohl\xEDdka", podtyp: "Vstup", cena: 500 }
+];
+const MONTHS = ["Leden", "\xDAnor", "B\u0159ezen", "Duben", "Kv\u011Bten", "\u010Cerven", "\u010Cervenec", "Srpen", "Z\xE1\u0159\xED", "\u0158\xEDjen", "Listopad", "Prosinec"];
+const DAYS = ["Po", "\xDAt", "St", "\u010Ct", "P\xE1", "So", "Ne"];
+function fmtDate(d) {
+  return d.toISOString().split("T")[0];
+}
+function fmtDateCZ(s) {
+  const d = /* @__PURE__ */ new Date(s + "T12:00:00");
+  return `${d.getDate()}. ${d.getMonth() + 1}. ${d.getFullYear()}`;
+}
+function getTypFromCislo(cislo) {
+  if (!/^\d{10}$/.test(cislo)) return null;
+  const k = cislo.substring(3, 5);
+  if (k === "20") return "hav";
+  if (k === "40") return "po";
+  if (k === "50") return "maj";
+  if (k === "60") return "ppr";
+  return null;
+}
+function buildTimeOptions() {
+  const opts = [];
+  for (let h = 0; h < 24; h++) for (let m = 0; m < 60; m += 15)
+    opts.push(`${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`);
+  return opts;
+}
+function roundedNow() {
+  const n = /* @__PURE__ */ new Date();
+  const rm = Math.ceil(n.getMinutes() / 15) * 15 % 60;
+  const rh = (n.getHours() + (Math.ceil(n.getMinutes() / 15) * 15 >= 60 ? 1 : 0)) % 24;
+  return `${String(rh).padStart(2, "0")}:${String(rm).padStart(2, "0")}`;
+}
+const S = {
+  app: { background: C.bg, minHeight: "100vh", color: C.text, fontFamily: "'DM Sans',system-ui,sans-serif", fontSize: 16 },
+  header: { background: C.surface, borderBottom: `1px solid ${C.border}`, padding: "0 28px", display: "flex", alignItems: "center", justifyContent: "space-between", height: 64, position: "sticky", top: 0, zIndex: 100, boxShadow: "0 2px 20px rgba(0,0,0,0.6)" },
+  logo: { fontFamily: "Georgia,serif", fontSize: 22, fontWeight: 900, color: C.accent, letterSpacing: -0.5 },
+  logoSub: { color: C.text3, fontSize: 13, marginLeft: 10, fontWeight: 400, fontFamily: "inherit" },
+  nav: { display: "flex", gap: 4 },
+  navBtn: (active) => ({ background: active ? C.accent : "transparent", border: "none", color: active ? "#000" : C.text2, cursor: "pointer", padding: "8px 18px", borderRadius: 8, fontSize: 14, fontWeight: active ? 700 : 500, transition: "all 0.15s" }),
+  main: { maxWidth: 1200, margin: "0 auto", padding: "32px 28px" },
+  card: { background: C.surface, border: `1px solid ${C.border}`, borderRadius: 14, padding: 24, marginBottom: 20, boxShadow: "0 4px 24px rgba(0,0,0,0.4)" },
+  cardTitle: { fontFamily: "monospace", fontSize: 11, textTransform: "uppercase", letterSpacing: 2.5, color: C.text3, marginBottom: 16 },
+  sectionTitle: { fontFamily: "Georgia,serif", fontSize: 22, fontWeight: 700, marginBottom: 22, color: C.text },
+  // inputs
+  inp: { background: C.surface3, border: `1.5px solid ${C.border2}`, borderRadius: 9, color: C.text, fontFamily: "monospace", fontSize: 15, padding: "11px 14px", width: "100%", outline: "none", boxSizing: "border-box" },
+  inpFocus: { borderColor: C.accent },
+  sel: { background: C.surface3, border: `1.5px solid ${C.border2}`, borderRadius: 9, color: C.text, fontFamily: "monospace", fontSize: 15, padding: "11px 14px", width: "100%", outline: "none", boxSizing: "border-box", cursor: "pointer" },
+  label: { fontSize: 11, color: C.text2, fontFamily: "monospace", textTransform: "uppercase", letterSpacing: 1.5, fontWeight: 500, display: "block", marginBottom: 6 },
+  // buttons
+  btn: { background: C.accent, border: "none", borderRadius: 9, color: "#000", cursor: "pointer", fontSize: 15, fontWeight: 700, padding: "12px 24px", transition: "all 0.15s" },
+  btnSec: { background: C.surface3, border: `1px solid ${C.border2}`, borderRadius: 9, color: C.text2, cursor: "pointer", fontSize: 15, fontWeight: 500, padding: "12px 24px", transition: "all 0.15s" },
+  btnDanger: { background: "rgba(248,113,113,0.1)", border: `1px solid rgba(248,113,113,0.4)`, borderRadius: 9, color: C.accent3, cursor: "pointer", fontSize: 15, fontWeight: 600, padding: "12px 24px", transition: "all 0.15s" },
+  btnRow: { display: "flex", gap: 12, marginTop: 22, flexWrap: "wrap", alignItems: "center" },
+  // modal
+  overlay: { position: "fixed", inset: 0, background: "rgba(0,0,0,0.8)", zIndex: 200, display: "flex", alignItems: "center", justifyContent: "center", padding: 24, backdropFilter: "blur(8px)" },
+  modal: { background: C.surface, border: `1px solid ${C.border2}`, borderRadius: 14, padding: 30, width: "100%", maxWidth: 540, maxHeight: "92vh", overflowY: "auto", boxShadow: "0 24px 64px rgba(0,0,0,0.8)" },
+  modalTitle: { fontFamily: "Georgia,serif", fontSize: 22, fontWeight: 700, marginBottom: 22, color: C.text },
+  formGrid: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 18 },
+  formFull: { gridColumn: "1 / -1" }
+};
+function Inp({ id, type = "text", value, onChange, placeholder, readOnly, maxLength, pattern, style: extra }) {
+  const [focused, setFocused] = useState(false);
+  return /* @__PURE__ */ React.createElement(
+    "input",
+    {
+      id,
+      type,
+      value,
+      onChange,
+      placeholder,
+      readOnly,
+      maxLength,
+      pattern,
+      onFocus: () => setFocused(true),
+      onBlur: () => setFocused(false),
+      style: { ...S.inp, ...focused ? S.inpFocus : {}, ...readOnly ? { opacity: 0.5, cursor: "default" } : {}, ...extra }
+    }
+  );
+}
+function Sel({ id, value, onChange, children, style: extra }) {
+  return /* @__PURE__ */ React.createElement(
+    "select",
+    {
+      id,
+      value,
+      onChange,
+      style: { ...S.sel, ...extra }
+    },
+    children
+  );
+}
+function Toast({ msg, isError, visible }) {
+  return /* @__PURE__ */ React.createElement("div", { style: {
+    position: "fixed",
+    bottom: 28,
+    right: 28,
+    background: C.surface2,
+    border: `1px solid ${C.border2}`,
+    borderLeft: `3px solid ${isError ? C.accent3 : C.accent}`,
+    borderRadius: 9,
+    padding: "13px 20px",
+    color: C.text,
+    fontSize: 14,
+    fontFamily: "monospace",
+    zIndex: 999,
+    boxShadow: "0 4px 24px rgba(0,0,0,0.6)",
+    transition: "all 0.3s",
+    maxWidth: 320,
+    opacity: visible ? 1 : 0,
+    transform: visible ? "translateY(0)" : "translateY(80px)",
+    pointerEvents: "none"
+  } }, msg);
+}
+function Dot({ typ }) {
+  const c = TYP_COLOR[typ] || C.text3;
+  return /* @__PURE__ */ React.createElement("div", { style: { width: 11, height: 11, borderRadius: "50%", flexShrink: 0, background: c, boxShadow: `0 0 6px ${c}` } });
+}
+function Badge({ typ }) {
+  const c = TYP_COLOR[typ] || C.text3;
+  return /* @__PURE__ */ React.createElement("span", { style: { background: `${c}22`, color: c, borderRadius: 5, padding: "3px 9px", fontFamily: "monospace", fontSize: 11, fontWeight: 700 } }, typ.toUpperCase());
+}
+function ProhlidkaModal({ open, editItem, sazby, priplatky, domAdresa, selectedDateStr, onClose, onSave, onDelete }) {
+  const timeOpts = buildTimeOptions();
+  const [cislo, setCislo] = useState("");
+  const [typDetected, setTypDetected] = useState(null);
+  const [typName, setTypName] = useState("");
+  const [podtypId, setPodtypId] = useState("");
+  const [datum, setDatum] = useState("");
+  const [cas, setCas] = useState(roundedNow());
+  const [baseCena, setBaseCena] = useState("");
+  const [aukce, setAukce] = useState(false);
+  const [rychlyRozpocet, setRychlyRozpocet] = useState(false);
+  const [asistovana, setAsistovana] = useState(false);
+  const [adresa, setAdresa] = useState("");
+  const [startAdresa, setStartAdresa] = useState("");
+  const [poznamka, setPoznamka] = useState("");
+  const [hint, setHint] = useState({ text: "Zadejte 10m\xEDstn\xE9 \u010D\xEDslo \u0161kody", ok: null });
+  const cenaTotal = asistovana ? priplatky?.asistovana || 400 : (parseFloat(baseCena) || 0) + (aukce ? priplatky?.aukce || 200 : 0) + (rychlyRozpocet ? priplatky?.rozpocet || 300 : 0);
+  useEffect(() => {
+    if (!open) return;
+    if (editItem) {
+      setCislo(editItem.cislo);
+      setTypDetected(editItem.typ);
+      setTypName(editItem.typName);
+      setPodtypId(editItem.podtypId);
+      setDatum(editItem.datum);
+      setCas(editItem.cas || roundedNow());
+      setBaseCena(String(editItem.baseCena || editItem.cena));
+      setAukce(editItem.aukce || false);
+      setRychlyRozpocet(editItem.rychlyRozpocet || false);
+      setAsistovana(editItem.asistovana || false);
+      setAdresa(editItem.adresa || "");
+      setStartAdresa(editItem.startAdresa || domAdresa || "");
+      setPoznamka(editItem.poznamka || "");
+      setHint({ text: "\u2713 \u010C\xEDslo \u0161kody nelze m\u011Bnit", ok: true });
+    } else {
+      setCislo("");
+      setTypDetected(null);
+      setTypName("");
+      setPodtypId("");
+      setDatum(selectedDateStr || fmtDate(/* @__PURE__ */ new Date()));
+      setCas(roundedNow());
+      setBaseCena("");
+      setAukce(false);
+      setRychlyRozpocet(false);
+      setAsistovana(false);
+      setAdresa("");
+      setStartAdresa(domAdresa || "");
+      setPoznamka("");
+      setHint({ text: "Zadejte 10m\xEDstn\xE9 \u010D\xEDslo \u0161kody", ok: null });
+    }
+  }, [open, editItem, selectedDateStr]);
+  const handleCislo = (v) => {
+    setCislo(v);
+    if (v.length < 10) {
+      setHint({ text: `${v.length}/10 \u010D\xEDslic`, ok: null });
+      setTypDetected(null);
+      setTypName("");
+      setPodtypId("");
+      setBaseCena("");
+      return;
+    }
+    if (!/^\d{10}$/.test(v)) {
+      setHint({ text: "Pouze \u010D\xEDslice!", ok: false });
+      return;
+    }
+    const t = getTypFromCislo(v);
+    if (!t) {
+      setTypDetected("vstup");
+      setTypName("Vstupn\xED prohl\xEDdka");
+      setPodtypId("vstup");
+      const s2 = sazby.find((s3) => s3.id === "vstup");
+      if (s2) setBaseCena(String(s2.cena));
+      setHint({ text: "\u2713 Nezn\xE1m\xFD k\xF3d \u2192 Vstupn\xED prohl\xEDdka", ok: true });
+      return;
+    }
+    setTypDetected(t);
+    const ts = sazby.filter((s2) => s2.typ === t);
+    setTypName(ts[0]?.typName || t);
+    setHint({ text: "\u2713 Platn\xE9 \u010D\xEDslo \u0161kody", ok: true });
+    const first = ts[0]?.id || "";
+    setPodtypId(first);
+    const s = ts.find((s2) => s2.id === first);
+    if (s) setBaseCena(String(s.cena));
+  };
+  const handlePodtyp = (v) => {
+    setPodtypId(v);
+    const s = sazby.find((s2) => s2.id === v);
+    if (s) setBaseCena(String(s.cena));
+  };
+  const handleTypChange = (newTyp) => {
+    setTypDetected(newTyp);
+    const ts = sazby.filter((s2) => s2.typ === newTyp);
+    setTypName(ts[0]?.typName || newTyp);
+    const first = ts[0]?.id || "";
+    setPodtypId(first);
+    const s = sazby.find((s2) => s2.id === first);
+    if (s) setBaseCena(String(s.cena));
+  };
+  const typSazby = typDetected ? sazby.filter((s) => s.typ === typDetected) : editItem ? sazby.filter((s) => s.typ === editItem.typ) : [];
+  const handleSave = () => {
+    if (!/^\d{10}$/.test(cislo)) {
+      alert("\u010C\xEDslo \u0161kody mus\xED m\xEDt p\u0159esn\u011B 10 \u010D\xEDslic");
+      return;
+    }
+    if (!podtypId) {
+      alert("Vyberte podtyp prohl\xEDdky");
+      return;
+    }
+    if (!datum) {
+      alert("Zadejte datum");
+      return;
+    }
+    if (!baseCena || isNaN(parseFloat(baseCena))) {
+      alert("Zadejte cenu");
+      return;
+    }
+    const sazba = sazby.find((s) => s.id === podtypId);
+    onSave({ cislo, typ: sazba.typ, typName: sazba.typName, podtyp: sazba.podtyp, podtypId, baseCena: parseFloat(baseCena), cena: cenaTotal, aukce, rychlyRozpocet, asistovana, datum, cas, adresa, startAdresa, poznamka });
+  };
+  if (!open) return null;
+  const isEdit = !!editItem;
+  const checkStyle = (checked, color) => ({
+    display: "flex",
+    alignItems: "center",
+    gap: 12,
+    padding: "12px 16px",
+    background: checked ? `${color}18` : C.surface3,
+    border: `1.5px solid ${checked ? color : C.border2}`,
+    borderRadius: 9,
+    cursor: "pointer",
+    transition: "all 0.15s",
+    userSelect: "none"
+  });
+  return /* @__PURE__ */ React.createElement("div", { style: S.overlay, onClick: (e) => {
+    if (e.target === e.currentTarget) onClose();
+  } }, /* @__PURE__ */ React.createElement("div", { style: S.modal }, /* @__PURE__ */ React.createElement("div", { style: S.modalTitle }, isEdit ? "Upravit prohl\xEDdku" : "Nov\xE1 prohl\xEDdka"), /* @__PURE__ */ React.createElement("div", { style: S.formGrid }, /* @__PURE__ */ React.createElement("div", { style: S.formFull }, /* @__PURE__ */ React.createElement("label", { style: S.label }, "\u010C\xEDslo \u0161kody (10 \u010D\xEDslic)"), /* @__PURE__ */ React.createElement(Inp, { value: cislo, onChange: (e) => handleCislo(e.target.value), placeholder: "1234201234", maxLength: 10, readOnly: isEdit }), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, fontFamily: "monospace", marginTop: 5, color: hint.ok === true ? C.maj : hint.ok === false ? C.accent3 : C.text3 } }, hint.text)), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("label", { style: S.label }, "Typ poji\u0161t\u011Bn\xED"), /* @__PURE__ */ React.createElement(Sel, { value: typDetected || "", onChange: (e) => handleTypChange(e.target.value) }, !typDetected && /* @__PURE__ */ React.createElement("option", { value: "" }, "\u2013 Zjist\xED se automaticky \u2013"), /* @__PURE__ */ React.createElement("option", { value: "hav" }, "Havarijn\xED poji\u0161t\u011Bn\xED"), /* @__PURE__ */ React.createElement("option", { value: "po" }, "Povinn\xE9 ru\u010Den\xED"), /* @__PURE__ */ React.createElement("option", { value: "maj" }, "Majetek / Odpov\u011Bdnost"), /* @__PURE__ */ React.createElement("option", { value: "ppr" }, "Poji\u0161t\u011Bn\xED podnik. rizik"), /* @__PURE__ */ React.createElement("option", { value: "vstup" }, "Vstupn\xED prohl\xEDdka"))), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("label", { style: S.label }, "Podtyp prohl\xEDdky"), /* @__PURE__ */ React.createElement(Sel, { value: podtypId, onChange: (e) => handlePodtyp(e.target.value) }, typSazby.length === 0 && /* @__PURE__ */ React.createElement("option", { value: "" }, "\u2013 Nejd\u0159\xEDve zadejte \u010D. \u0161kody \u2013"), typSazby.map((s) => /* @__PURE__ */ React.createElement("option", { key: s.id, value: s.id }, s.podtyp, " \u2013 ", s.cena, " K\u010D")))), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("label", { style: S.label }, "Datum prohl\xEDdky"), /* @__PURE__ */ React.createElement(Inp, { type: "date", value: datum, onChange: (e) => setDatum(e.target.value) })), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("label", { style: S.label }, "\u010Cas prohl\xEDdky"), /* @__PURE__ */ React.createElement(Sel, { value: cas, onChange: (e) => setCas(e.target.value) }, timeOpts.map((t) => /* @__PURE__ */ React.createElement("option", { key: t, value: t }, t)))), /* @__PURE__ */ React.createElement("div", { style: S.formFull }, /* @__PURE__ */ React.createElement("label", { style: S.label }, "Adresa m\xEDsta prohl\xEDdky"), /* @__PURE__ */ React.createElement(Inp, { value: adresa, onChange: (e) => setAdresa(e.target.value), placeholder: "Ulice, m\u011Bsto, PS\u010C..." })), /* @__PURE__ */ React.createElement("div", { style: S.formFull }, /* @__PURE__ */ React.createElement("label", { style: S.label }, "V\xFDchoz\xED adresa pro tento den (p\u0159epis domova)"), /* @__PURE__ */ React.createElement(Inp, { value: startAdresa, onChange: (e) => setStartAdresa(e.target.value), placeholder: domAdresa || "Domovsk\xE1 adresa z nastaven\xED..." }), domAdresa && startAdresa !== domAdresa && /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: C.accent, fontFamily: "monospace", marginTop: 4 } }, "\u26A0 P\u0159eps\xE1no \u2013 v\xFDchoz\xED: ", domAdresa)), /* @__PURE__ */ React.createElement("div", { style: S.formFull }, /* @__PURE__ */ React.createElement("label", { style: S.label }, "Pozn\xE1mka (voliteln\xE9)"), /* @__PURE__ */ React.createElement(Inp, { value: poznamka, onChange: (e) => setPoznamka(e.target.value), placeholder: "Voliteln\xE1 pozn\xE1mka..." })), /* @__PURE__ */ React.createElement("div", { style: S.formFull }, /* @__PURE__ */ React.createElement(
+    "div",
+    {
+      onClick: () => {
+        setAsistovana(!asistovana);
+        if (!asistovana) {
+          setAukce(false);
+          setRychlyRozpocet(false);
+        }
+      },
+      style: { display: "flex", alignItems: "center", gap: 12, padding: "12px 16px", background: asistovana ? "rgba(248,113,113,0.1)" : C.surface3, border: `1.5px solid ${asistovana ? C.accent3 : C.border2}`, borderRadius: 9, cursor: "pointer", transition: "all 0.15s", userSelect: "none" }
+    },
+    /* @__PURE__ */ React.createElement("div", { style: { width: 20, height: 20, borderRadius: 5, border: `2px solid ${asistovana ? C.accent3 : C.border2}`, background: asistovana ? C.accent3 : "transparent", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, transition: "all 0.15s" } }, asistovana && /* @__PURE__ */ React.createElement("span", { style: { color: "#fff", fontSize: 14, fontWeight: 700, lineHeight: 1 } }, "\u2713")),
+    /* @__PURE__ */ React.createElement("div", { style: { flex: 1 } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13, fontWeight: 600, color: asistovana ? C.accent3 : C.text } }, "Asistovan\xE1 prohl\xEDdka"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: C.text3, fontFamily: "monospace" } }, "Celkov\xE1 cena bude ", priplatky?.asistovana || 400, " K\u010D"))
+  )), !asistovana && podtypId !== "hav_okno" && podtypId !== "maj_okno" && podtypId !== "vstup" && /* @__PURE__ */ React.createElement("div", { style: S.formFull }, /* @__PURE__ */ React.createElement("label", { style: S.label }, "P\u0159\xEDplatky"), /* @__PURE__ */ React.createElement("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 } }, !["maj_nas", "ppr_ppr", "ppr_nas"].includes(podtypId) && /* @__PURE__ */ React.createElement("div", { onClick: () => {
+    if (!rychlyRozpocet) setAukce(!aukce);
+  }, style: { ...checkStyle(aukce, C.accent), opacity: rychlyRozpocet ? 0.35 : 1, cursor: rychlyRozpocet ? "not-allowed" : "pointer" } }, /* @__PURE__ */ React.createElement("div", { style: { width: 20, height: 20, borderRadius: 5, border: `2px solid ${aukce ? C.accent : C.border2}`, background: aukce ? C.accent : "transparent", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, transition: "all 0.15s" } }, aukce && /* @__PURE__ */ React.createElement("span", { style: { color: "#000", fontSize: 14, fontWeight: 700, lineHeight: 1 } }, "\u2713")), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13, fontWeight: 600, color: aukce ? C.accent : C.text } }, "Aukce"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: C.text3, fontFamily: "monospace" } }, "+", priplatky?.aukce || 200, " K\u010D"))), /* @__PURE__ */ React.createElement("div", { onClick: () => {
+    if (!aukce) setRychlyRozpocet(!rychlyRozpocet);
+  }, style: { ...checkStyle(rychlyRozpocet, C.accent2), opacity: aukce ? 0.35 : 1, cursor: aukce ? "not-allowed" : "pointer" } }, /* @__PURE__ */ React.createElement("div", { style: { width: 20, height: 20, borderRadius: 5, border: `2px solid ${rychlyRozpocet ? C.accent2 : C.border2}`, background: rychlyRozpocet ? C.accent2 : "transparent", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, transition: "all 0.15s" } }, rychlyRozpocet && /* @__PURE__ */ React.createElement("span", { style: { color: "#fff", fontSize: 14, fontWeight: 700, lineHeight: 1 } }, "\u2713")), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13, fontWeight: 600, color: rychlyRozpocet ? C.accent2 : C.text } }, "Rychl\xFD rozpo\u010Det"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: C.text3, fontFamily: "monospace" } }, "+", priplatky?.rozpocet || 300, " K\u010D"))))), /* @__PURE__ */ React.createElement("div", { style: S.formFull }, /* @__PURE__ */ React.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", padding: "14px 16px", background: C.surface3, borderRadius: 9, border: `1px solid ${C.border2}` } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13, color: C.text2 } }, asistovana ? /* @__PURE__ */ React.createElement("span", { style: { color: C.accent3 } }, "Asistovan\xE1 prohl\xEDdka") : /* @__PURE__ */ React.createElement(React.Fragment, null, "Z\xE1kladn\xED cena: ", /* @__PURE__ */ React.createElement("span", { style: { fontFamily: "monospace", color: C.text } }, parseFloat(baseCena) || 0, " K\u010D"), aukce && /* @__PURE__ */ React.createElement("span", { style: { color: C.accent, fontFamily: "monospace" } }, " + 200"), rychlyRozpocet && /* @__PURE__ */ React.createElement("span", { style: { color: C.accent2, fontFamily: "monospace" } }, " + 300"))), /* @__PURE__ */ React.createElement("div", { style: { fontFamily: "Georgia,serif", fontSize: 22, fontWeight: 700, color: asistovana ? C.accent3 : C.accent } }, cenaTotal.toLocaleString("cs"), " K\u010D")))), /* @__PURE__ */ React.createElement("div", { style: S.btnRow }, /* @__PURE__ */ React.createElement("button", { style: S.btn, onClick: handleSave }, isEdit ? "Ulo\u017Eit zm\u011Bny" : "P\u0159idat"), /* @__PURE__ */ React.createElement("button", { style: S.btnSec, onClick: onClose }, "Zru\u0161it"), isEdit && /* @__PURE__ */ React.createElement("button", { style: S.btnDanger, onClick: onDelete }, "Smazat prohl\xEDdku"))));
+}
+function ProhlidkaItem({ p, onEdit, showDate }) {
+  const [copied, setCopied] = useState(false);
+  const copyAddr = () => {
+    navigator.clipboard.writeText(p.adresa).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2e3);
+    });
+  };
+  return /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 14, padding: "16px 18px", background: C.surface2, border: `1px solid ${C.border}`, borderRadius: 9, marginBottom: 8 } }, /* @__PURE__ */ React.createElement(Dot, { typ: p.typ }), /* @__PURE__ */ React.createElement("div", { style: { flex: 1, minWidth: 0 } }, /* @__PURE__ */ React.createElement("div", { style: { fontFamily: "monospace", fontSize: 15, fontWeight: 500, color: C.text } }, p.cislo, p.cas && /* @__PURE__ */ React.createElement("span", { style: { fontSize: 11, color: C.text3, marginLeft: 10 } }, "\u{1F550} ", p.cas)), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13, color: C.text2, marginTop: 2 } }, p.typName, " ", " > ", " ", p.podtyp, p.poznamka ? " \xB7 " + p.poznamka : ""), p.adresa && /* @__PURE__ */ React.createElement("div", { onClick: copyAddr, style: { fontSize: 12, color: C.accent2, marginTop: 4, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 6 } }, "\u{1F4CD} ", p.adresa, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 10, border: `1px solid ${copied ? C.accent2 : C.border2}`, borderRadius: 3, padding: "1px 6px", color: copied ? C.accent2 : C.text3, fontFamily: "monospace" } }, copied ? "\u2713 zkop\xEDrov\xE1no" : "kop\xEDrovat"))), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4 } }, /* @__PURE__ */ React.createElement("div", { style: { fontFamily: "Georgia,serif", fontSize: 19, fontWeight: 700, color: C.accent, whiteSpace: "nowrap" } }, p.cena.toLocaleString("cs"), " K\u010D"), showDate && /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12, color: C.text3, fontFamily: "monospace" } }, fmtDateCZ(p.datum))), /* @__PURE__ */ React.createElement("button", { onClick: () => onEdit(p), style: { background: "none", border: `1px solid ${C.border2}`, borderRadius: 6, color: C.text2, cursor: "pointer", fontSize: 13, padding: "6px 10px" } }, "\u270F\uFE0F Upravit"));
+}
+function CalendarPage({ prohlidky, onAddClick, onEditClick }) {
+  const [calDate, setCalDate] = useState(/* @__PURE__ */ new Date());
+  const [selDate, setSelDate] = useState(null);
+  const year = calDate.getFullYear(), month = calDate.getMonth();
+  const firstDow = (new Date(year, month, 1).getDay() + 6) % 7;
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const today = /* @__PURE__ */ new Date();
+  const years = () => {
+    const minYear = prohlidky.length > 0 ? Math.min(...prohlidky.map((p) => parseInt(p.datum.substring(0, 4)))) : today.getFullYear();
+    const maxYear = today.getFullYear() + 1;
+    const arr = [];
+    for (let y = maxYear; y >= minYear; y--) arr.push(y);
+    return arr;
+  };
+  const selStr = selDate ? fmtDate(selDate) : null;
+  const dayProhlidky = selStr ? prohlidky.filter((p) => p.datum === selStr).sort((a, b) => (a.cas || "").localeCompare(b.cas || "")) : [];
+  return /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 22, flexWrap: "wrap", gap: 10 } }, /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 8 } }, /* @__PURE__ */ React.createElement(Sel, { value: month, onChange: (e) => setCalDate(new Date(year, parseInt(e.target.value), 1)), style: { width: "auto", minWidth: 110 } }, MONTHS.map((m, i) => /* @__PURE__ */ React.createElement("option", { key: i, value: i }, m))), /* @__PURE__ */ React.createElement(Sel, { value: year, onChange: (e) => setCalDate(new Date(parseInt(e.target.value), month, 1)), style: { width: "auto", minWidth: 85 } }, years().map((y) => /* @__PURE__ */ React.createElement("option", { key: y, value: y }, y)))), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: 8 } }, /* @__PURE__ */ React.createElement("button", { onClick: () => setCalDate(new Date(year, month - 1, 1)), style: { ...S.btnSec, padding: "8px 14px", fontSize: 18 } }, "<"), /* @__PURE__ */ React.createElement("button", { onClick: () => setCalDate(/* @__PURE__ */ new Date()), style: { ...S.btnSec, padding: "8px 14px", fontSize: 13 } }, "Dnes"), /* @__PURE__ */ React.createElement("button", { onClick: () => setCalDate(new Date(year, month + 1, 1)), style: { ...S.btnSec, padding: "8px 14px", fontSize: 18 } }, ">"))), /* @__PURE__ */ React.createElement("div", { style: { ...S.card, padding: 16 } }, /* @__PURE__ */ React.createElement("div", { style: { display: "grid", gridTemplateColumns: "repeat(7,1fr)", gap: 4 } }, DAYS.map((d) => /* @__PURE__ */ React.createElement("div", { key: d, style: { textAlign: "center", fontFamily: "monospace", fontSize: 11, color: C.text3, padding: "8px 4px", textTransform: "uppercase", letterSpacing: 1 } }, d)), Array.from({ length: firstDow }).map((_, i) => /* @__PURE__ */ React.createElement("div", { key: "e" + i, style: { minHeight: 80, background: C.surface2, borderRadius: 8, opacity: 0.2 } })), Array.from({ length: daysInMonth }).map((_, i) => {
+    const day = i + 1;
+    const ds = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    const isTod = today.getFullYear() === year && today.getMonth() === month && today.getDate() === day;
+    const isSel = selStr === ds;
+    const evts = prohlidky.filter((p) => p.datum === ds);
+    return /* @__PURE__ */ React.createElement(
+      "div",
+      {
+        key: day,
+        onClick: () => setSelDate(/* @__PURE__ */ new Date(ds + "T12:00:00")),
+        style: { minHeight: 80, background: isSel ? C.accentDim : C.surface2, border: `1.5px solid ${isSel || isTod ? C.accent : C.border}`, borderRadius: 8, padding: 8, cursor: "pointer", transition: "all 0.15s" }
+      },
+      /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13, fontWeight: 600, color: isTod ? "#000" : C.text2, background: isTod ? C.accent : "transparent", width: isTod ? 24 : void 0, height: isTod ? 24 : void 0, borderRadius: isTod ? "50%" : void 0, display: isTod ? "flex" : "block", alignItems: "center", justifyContent: "center", marginBottom: 4 } }, day),
+      evts.slice(0, 3).map((p) => /* @__PURE__ */ React.createElement("div", { key: p.id, style: { fontSize: 10, padding: "2px 4px", borderRadius: 3, marginBottom: 2, background: `${TYP_COLOR[p.typ]}22`, color: TYP_COLOR[p.typ], fontFamily: "monospace", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, p.cislo)),
+      evts.length > 3 && /* @__PURE__ */ React.createElement("div", { style: { fontSize: 10, color: C.text3, fontFamily: "monospace" } }, "+", evts.length - 3)
+    );
+  }))), selDate && /* @__PURE__ */ React.createElement("div", { style: S.card }, /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 } }, /* @__PURE__ */ React.createElement("div", { style: { ...S.cardTitle, marginBottom: 0 } }, selDate.getDate(), ". ", MONTHS[selDate.getMonth()], " ", selDate.getFullYear(), " \u2014 ", dayProhlidky.length, " prohl\xEDdek \u2014 ", dayProhlidky.reduce((s, p) => s + p.cena, 0).toLocaleString("cs"), " K\u010D"), /* @__PURE__ */ React.createElement("button", { style: { ...S.btn, padding: "9px 18px", fontSize: 14 }, onClick: () => onAddClick(fmtDate(selDate)) }, "+ P\u0159idat")), dayProhlidky.length === 0 ? /* @__PURE__ */ React.createElement("div", { style: { color: C.text3, fontSize: 13 } }, "\u017D\xE1dn\xE9 prohl\xEDdky tento den.") : dayProhlidky.map((p) => /* @__PURE__ */ React.createElement(ProhlidkaItem, { key: p.id, p, onEdit: onEditClick, showDate: false }))));
+}
+function Dashboard({ prohlidky }) {
+  const [period, setPeriod] = useState("mesic");
+  const now = /* @__PURE__ */ new Date();
+  const [selDay, setSelDay] = useState(now.getDate());
+  const [selMonth, setSelMonth] = useState(now.getMonth());
+  const [selYear, setSelYear] = useState(now.getFullYear());
+  const years = [.../* @__PURE__ */ new Set([now.getFullYear(), ...prohlidky.map((p) => (/* @__PURE__ */ new Date(p.datum + "T12:00:00")).getFullYear())])].sort((a, b) => b - a);
+  const daysInSelMonth = new Date(selYear, selMonth + 1, 0).getDate();
+  const filter = (per, day = selDay, mo = selMonth, yr = selYear) => prohlidky.filter((p) => {
+    const d = /* @__PURE__ */ new Date(p.datum + "T12:00:00");
+    if (per === "den") {
+      const ds = `${yr}-${String(mo + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+      return p.datum === ds;
+    }
+    if (per === "mesic") return d.getMonth() === mo && d.getFullYear() === yr;
+    if (per === "rok") {
+      const start = new Date(yr, 0, 1);
+      const end = new Date(yr, 11, 31, 23, 59, 59);
+      return d >= start && d <= end;
+    }
+    return true;
+  });
+  const filtered = filter(period);
+  const total = filtered.reduce((s, p) => s + p.cena, 0);
+  const NAS_IDS = ["hav_nas", "po_nas", "maj_nas", "ppr_nas"];
+  const typy = [
+    { key: "ppr", name: "PPR", filter: (p) => p.typ === "ppr" && !NAS_IDS.includes(p.podtypId) },
+    { key: "ppr2", name: "PPR, II.", filter: (p) => p.podtypId === "ppr_nas", color: "ppr" },
+    { key: "maj", name: "MAJ/ODP", filter: (p) => p.typ === "maj" && !NAS_IDS.includes(p.podtypId) },
+    { key: "maj2", name: "MAJ/ODP II.", filter: (p) => p.podtypId === "maj_nas", color: "maj" },
+    { key: "hav", name: "HAV", filter: (p) => p.typ === "hav" && !NAS_IDS.includes(p.podtypId) && p.podtypId !== "hav_okno" },
+    { key: "hav2", name: "HAV, II.", filter: (p) => p.podtypId === "hav_nas", color: "hav" },
+    { key: "hav_cs", name: "HAV, \u010CS", filter: (p) => p.podtypId === "hav_okno", color: "hav" },
+    { key: "po", name: "POV", filter: (p) => p.typ === "po" && !NAS_IDS.includes(p.podtypId) },
+    { key: "po2", name: "POV, II.", filter: (p) => p.podtypId === "po_nas", color: "po" },
+    { key: "vstup", name: "VSTUP", filter: (p) => p.typ === "vstup" }
+  ];
+  const isCurrentMonth = selMonth === now.getMonth() && selYear === now.getFullYear();
+  let cumSum = 0;
+  const monthData = Array.from({ length: daysInSelMonth }).map((_, i) => {
+    const d = i + 1;
+    const ds = `${selYear}-${String(selMonth + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    const daySum = prohlidky.filter((p) => p.datum === ds).reduce((s, p) => s + p.cena, 0);
+    cumSum += daySum;
+    return { label: String(d), daySum, cumSum, isFuture: isCurrentMonth && d > now.getDate() };
+  });
+  const maxCum = Math.max(...monthData.map((d) => d.cumSum), 1);
+  const periods = [
+    { key: "den", label: "Den" },
+    { key: "mesic", label: "M\u011Bs\xEDc" },
+    { key: "rok", label: "Rok" }
+  ];
+  return /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { style: { fontFamily: "Georgia,serif", fontSize: 22, fontWeight: 700, marginBottom: 16 } }, "Finan\u010Dn\xED p\u0159ehled"), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: 10, marginBottom: 24, flexWrap: "wrap", alignItems: "center" } }, /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: 3, background: C.surface2, padding: 4, borderRadius: 9, border: `1px solid ${C.border}` } }, periods.map((p) => /* @__PURE__ */ React.createElement(
+    "button",
+    {
+      key: p.key,
+      onClick: () => setPeriod(p.key),
+      style: { background: period === p.key ? C.accent : "transparent", border: "none", color: period === p.key ? "#000" : C.text2, cursor: "pointer", padding: "8px 18px", borderRadius: 6, fontFamily: "monospace", fontSize: 12, fontWeight: period === p.key ? 700 : 500 }
+    },
+    p.label
+  ))), period === "den" && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(Sel, { value: selDay, onChange: (e) => setSelDay(Number(e.target.value)), style: { width: "auto", minWidth: 70 } }, Array.from({ length: daysInSelMonth }, (_, i) => i + 1).map((d) => /* @__PURE__ */ React.createElement("option", { key: d, value: d }, d, "."))), /* @__PURE__ */ React.createElement(Sel, { value: selMonth, onChange: (e) => {
+    setSelMonth(Number(e.target.value));
+    setSelDay(1);
+  }, style: { width: "auto", minWidth: 120 } }, MONTHS.map((m, i) => /* @__PURE__ */ React.createElement("option", { key: i, value: i }, m))), /* @__PURE__ */ React.createElement(Sel, { value: selYear, onChange: (e) => {
+    setSelYear(Number(e.target.value));
+    setSelDay(1);
+  }, style: { width: "auto", minWidth: 90 } }, years.map((y) => /* @__PURE__ */ React.createElement("option", { key: y, value: y }, y)))), period === "mesic" && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(Sel, { value: selMonth, onChange: (e) => setSelMonth(Number(e.target.value)), style: { width: "auto", minWidth: 120 } }, MONTHS.map((m, i) => /* @__PURE__ */ React.createElement("option", { key: i, value: i }, m))), /* @__PURE__ */ React.createElement(Sel, { value: selYear, onChange: (e) => setSelYear(Number(e.target.value)), style: { width: "auto", minWidth: 90 } }, years.map((y) => /* @__PURE__ */ React.createElement("option", { key: y, value: y }, y)))), period === "rok" && /* @__PURE__ */ React.createElement(Sel, { value: selYear, onChange: (e) => setSelYear(Number(e.target.value)), style: { width: "auto", minWidth: 90 } }, years.map((y) => /* @__PURE__ */ React.createElement("option", { key: y, value: y }, y)))), /* @__PURE__ */ React.createElement("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 24 } }, typy.map((t, i) => {
+    const sub = filtered.filter(t.filter);
+    return /* @__PURE__ */ React.createElement(React.Fragment, null, ["po", "maj", "hav", "vstup"].includes(t.key) && /* @__PURE__ */ React.createElement("div", { key: "div-" + t.key, style: { gridColumn: "1 / -1", height: 1, background: C.border2, margin: "4px 0" } }), /* @__PURE__ */ React.createElement(
+      StatCard,
+      {
+        key: t.key,
+        label: t.name,
+        value: sub.reduce((s, p) => s + p.cena, 0),
+        count: sub.length,
+        color: TYP_COLOR[t.color || t.key],
+        aukceCount: sub.filter((p) => p.aukce).length,
+        rozpocetCount: sub.filter((p) => p.rychlyRozpocet).length,
+        asistovanaCount: sub.filter((p) => p.asistovana).length
+      }
+    ));
+  }), /* @__PURE__ */ React.createElement("div", { style: { gridColumn: "1 / -1", height: 1, background: C.border2, margin: "4px 0" } }), /* @__PURE__ */ React.createElement(
+    StatCard,
+    {
+      label: "Celkem",
+      value: total,
+      count: filtered.length,
+      color: C.accent,
+      aukceCount: filtered.filter((p) => p.aukce).length,
+      rozpocetCount: filtered.filter((p) => p.rychlyRozpocet).length,
+      asistovanaCount: filtered.filter((p) => p.asistovana).length
+    }
+  ), (() => {
+    const todayStr = fmtDate(now);
+    const toDay = filtered.filter((p) => p.datum <= todayStr);
+    const toDayTotal = toDay.reduce((s, p) => s + p.cena, 0);
+    if (toDay.length === filtered.length) return null;
+    return /* @__PURE__ */ React.createElement(
+      StatCard,
+      {
+        label: "Celkem k dnes",
+        value: toDayTotal,
+        count: toDay.length,
+        color: C.accent2,
+        aukceCount: toDay.filter((p) => p.aukce).length,
+        rozpocetCount: toDay.filter((p) => p.rychlyRozpocet).length,
+        asistovanaCount: toDay.filter((p) => p.asistovana).length
+      }
+    );
+  })()), /* @__PURE__ */ React.createElement("div", { style: { display: "grid", gridTemplateColumns: "1fr", gap: 20 } }, /* @__PURE__ */ React.createElement("div", { style: S.card }, /* @__PURE__ */ React.createElement("div", { style: S.cardTitle }, "Pr\u016Fb\u011B\u017En\xFD v\xFDnos \u2013 ", MONTHS[selMonth], " ", selYear), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "flex-end", gap: 2, height: 150, padding: "0 4px" } }, monthData.map((d, i) => /* @__PURE__ */ React.createElement("div", { key: i, style: { flex: 1, display: "flex", flexDirection: "column", alignItems: "center" } }, /* @__PURE__ */ React.createElement(
+    "div",
+    {
+      title: `${d.cumSum.toLocaleString("cs")} K\u010D`,
+      style: { width: "100%", background: d.isFuture ? C.border2 : C.accent, borderRadius: "3px 3px 0 0", height: Math.round(d.cumSum / maxCum * 130) || 2, minHeight: 2, opacity: d.isFuture ? 0.3 : 0.9, transition: "height 0.5s" }
+    }
+  )))), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: 2, marginTop: 6 } }, monthData.map((d, i) => /* @__PURE__ */ React.createElement("div", { key: i, style: { flex: 1, textAlign: "center", fontSize: 8, color: isCurrentMonth && i === now.getDate() - 1 ? C.accent : C.text3, fontFamily: "monospace", fontWeight: isCurrentMonth && i === now.getDate() - 1 ? 700 : 400 } }, d.label))), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", justifyContent: "space-between", marginTop: 12, paddingTop: 12, borderTop: `1px solid ${C.border}` } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13, color: C.text2 } }, isCurrentMonth ? `Ke dni ${now.getDate()}. ${MONTHS[selMonth].toLowerCase()}` : `${MONTHS[selMonth]} ${selYear}`), /* @__PURE__ */ React.createElement("div", { style: { fontFamily: "Georgia,serif", fontSize: 18, fontWeight: 700, color: C.accent } }, filter("mesic").reduce((s, p) => s + p.cena, 0).toLocaleString("cs"), " K\u010D"))), /* @__PURE__ */ React.createElement("div", { style: S.card }, /* @__PURE__ */ React.createElement("div", { style: S.cardTitle }, "Souhrn"), [
+    { label: `${selDay}. ${MONTHS[selMonth]} ${selYear}`, per: "den" },
+    { label: `${MONTHS[selMonth]} ${selYear}`, per: "mesic" },
+    { label: `Rok ${selYear} (1.1.\u201331.12.)`, per: "rok" }
+  ].map((r) => {
+    const d = filter(r.per);
+    return /* @__PURE__ */ React.createElement("div", { key: r.per, style: { display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 0", borderBottom: `1px solid ${C.border}` } }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { style: { color: C.text2, fontSize: 15 } }, r.label), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12, color: C.text3 } }, d.length, " prohl\xEDdek")), /* @__PURE__ */ React.createElement("div", { style: { fontFamily: "Georgia,serif", fontSize: 20, fontWeight: 700, color: C.accent } }, d.reduce((s, p) => s + p.cena, 0).toLocaleString("cs"), " K\u010D"));
+  }))));
+}
+function StatCard({ label, value, count, color, aukceCount, rozpocetCount, asistovanaCount }) {
+  return /* @__PURE__ */ React.createElement("div", { style: { background: C.surface, border: `1px solid ${C.border}`, borderRadius: 12, padding: "14px 16px", position: "relative", overflow: "hidden" } }, /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", top: 0, left: 0, right: 0, height: 3, background: color } }), /* @__PURE__ */ React.createElement("div", { style: { fontFamily: "monospace", fontSize: 10, color: C.text3, textTransform: "uppercase", letterSpacing: 1.5, marginBottom: 8 } }, label), /* @__PURE__ */ React.createElement("div", { style: { fontFamily: "Georgia,serif", fontSize: 22, fontWeight: 700, color: C.text, lineHeight: 1 } }, value.toLocaleString("cs"), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 12, color: C.text2, marginLeft: 3, fontWeight: 400 } }, "K\u010D")), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12, color: C.text2, marginTop: 5 } }, count, " prohl\xEDdek"), (aukceCount > 0 || rozpocetCount > 0 || asistovanaCount > 0) && /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: C.text3, marginTop: 4, fontFamily: "monospace" } }, aukceCount > 0 && /* @__PURE__ */ React.createElement("span", { style: { color: C.accent } }, "AUKCE:", aukceCount, " "), rozpocetCount > 0 && /* @__PURE__ */ React.createElement("span", { style: { color: C.accent2 } }, "RR:", rozpocetCount, " "), asistovanaCount > 0 && /* @__PURE__ */ React.createElement("span", { style: { color: C.accent3 } }, "ASIST:", asistovanaCount)));
+}
+function ProhlidkyList({ prohlidky, onEdit }) {
+  const [search, setSearch] = useState("");
+  const [typ, setTyp] = useState("");
+  const [podtyp, setPodtyp] = useState("");
+  const [extra, setExtra] = useState(""); // "aukce" | "rozpocet" | "asistovana" | ""
+  const now = /* @__PURE__ */ new Date();
+  const curYearKey = String(now.getFullYear());
+  const curMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const [openYears, setOpenYears] = useState(/* @__PURE__ */ new Set([curYearKey]));
+  const [openMonths, setOpenMonths] = useState(/* @__PURE__ */ new Set([curMonthKey]));
+  const toggleYear = (y) => {
+    setOpenYears((prev) => {
+      const n = new Set(prev);
+      n.has(y) ? n.delete(y) : n.add(y);
+      return n;
+    });
+  };
+  const toggleMonth = (m) => {
+    setOpenMonths((prev) => {
+      const n = new Set(prev);
+      n.has(m) ? n.delete(m) : n.add(m);
+      return n;
+    });
+  };
+  // Podtyp options based on selected typ
+  const podtypOptions = typ ? [
+    ...new Set(prohlidky.filter(p => p.typ === typ).map(p => p.podtyp))
+  ].sort() : [];
+
+  const filtered = [...prohlidky].filter((p) => {
+    if (search && !p.cislo.includes(search)) return false;
+    if (typ && p.typ !== typ) return false;
+    if (podtyp && p.podtyp !== podtyp) return false;
+    if (extra === "aukce" && !p.aukce) return false;
+    if (extra === "rozpocet" && !p.rychlyRozpocet) return false;
+    if (extra === "asistovana" && !p.asistovana) return false;
+    return true;
+  });
+  const grouped = {};
+  filtered.forEach((p) => {
+    const yr = p.datum.substring(0, 4);
+    const mo = p.datum.substring(0, 7);
+    const day = p.datum;
+    if (!grouped[yr]) grouped[yr] = {};
+    if (!grouped[yr][mo]) grouped[yr][mo] = {};
+    if (!grouped[yr][mo][day]) grouped[yr][mo][day] = [];
+    grouped[yr][mo][day].push(p);
+  });
+  const curDayKey = fmtDate(now);
+  const [openDays, setOpenDays] = useState(/* @__PURE__ */ new Set([curDayKey]));
+  const toggleDay = (d) => {
+    setOpenDays((prev) => {
+      const n = new Set(prev);
+      n.has(d) ? n.delete(d) : n.add(d);
+      return n;
+    });
+  };
+  const years = Object.keys(grouped).sort((a, b) => b - a);
+  const total = filtered.reduce((s, p) => s + p.cena, 0);
+  return /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { style: S.sectionTitle }, "V\u0161echny prohl\xEDdky"), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: 10, marginBottom: 18, flexWrap: "wrap" } }, /* @__PURE__ */ React.createElement(Inp, { value: search, onChange: (e) => setSearch(e.target.value), placeholder: "Hledat \u010D\xEDslo \u0161kody...", style: { flex: 1, minWidth: 140, maxWidth: 220 } }), /* @__PURE__ */ React.createElement(Sel, { value: typ, onChange: (e) => { setTyp(e.target.value); setPodtyp(""); }, style: { flex: 1, minWidth: 140, maxWidth: 210 } }, /* @__PURE__ */ React.createElement("option", { value: "" }, "V\u0161echny typy"), /* @__PURE__ */ React.createElement("option", { value: "hav" }, "Havarijn\xED poji\u0161t\u011Bn\xED"), /* @__PURE__ */ React.createElement("option", { value: "po" }, "Povinn\xE9 ru\u010Den\xED"), /* @__PURE__ */ React.createElement("option", { value: "maj" }, "Majetek / Odpov\u011Bdnost"), /* @__PURE__ */ React.createElement("option", { value: "ppr" }, "Poji\u0161t\u011Bn\xED podnik. rizik"), /* @__PURE__ */ React.createElement("option", { value: "vstup" }, "Vstupn\xED prohl\xEDdka")), podtypOptions.length > 0 && /* @__PURE__ */ React.createElement(Sel, { value: podtyp, onChange: (e) => setPodtyp(e.target.value), style: { flex: 1, minWidth: 130, maxWidth: 200 } }, /* @__PURE__ */ React.createElement("option", { value: "" }, "V\u0161echny podtypy"), podtypOptions.map((pt) => /* @__PURE__ */ React.createElement("option", { key: pt, value: pt }, pt))), /* @__PURE__ */ React.createElement(Sel, { value: extra, onChange: (e) => setExtra(e.target.value), style: { flex: 1, minWidth: 130, maxWidth: 200 } }, /* @__PURE__ */ React.createElement("option", { value: "" }, "V\u0161echny"), /* @__PURE__ */ React.createElement("option", { value: "aukce" }, "Aukce"), /* @__PURE__ */ React.createElement("option", { value: "rozpocet" }, "Rychl\xFD rozpo\u010Det"), /* @__PURE__ */ React.createElement("option", { value: "asistovana" }, "Asistovan\xE1"))), filtered.length === 0 ? /* @__PURE__ */ React.createElement("div", { style: { textAlign: "center", padding: "56px 24px", color: C.text3 } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 52, marginBottom: 18 } }, "\u{1F4C2}"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 17, color: C.text2, marginBottom: 8 } }, "\u017D\xE1dn\xE9 prohl\xEDdky"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14 } }, "P\u0159idejte prohl\xEDdky p\u0159es Kalend\xE1\u0159")) : /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13, color: C.text2 } }, filtered.length, " prohl\xEDdek celkem"), /* @__PURE__ */ React.createElement("div", { style: { fontFamily: "Georgia,serif", fontSize: 20, color: C.accent } }, total.toLocaleString("cs"), " K\u010D")), years.map((yr) => {
+    const yrOpen = openYears.has(yr);
+    const yrProhlidky = Object.values(grouped[yr]).flatMap((mo) => Object.values(mo).flat());
+    const yrTotal = yrProhlidky.reduce((s, p) => s + p.cena, 0);
+    const months = Object.keys(grouped[yr]).sort((a, b) => b.localeCompare(a));
+    return /* @__PURE__ */ React.createElement("div", { key: yr, style: { marginBottom: 8 } }, /* @__PURE__ */ React.createElement(
+      "div",
+      {
+        onClick: () => toggleYear(yr),
+        style: { display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 18px", background: C.surface, border: `1px solid ${C.border}`, borderRadius: yrOpen ? "12px 12px 0 0" : 12, cursor: "pointer", userSelect: "none", transition: "all 0.15s" }
+      },
+      /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 12 } }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 16, transition: "transform 0.2s", display: "inline-block", transform: yrOpen ? "rotate(90deg)" : "rotate(0deg)", color: C.text3 } }, "\u25B6"), /* @__PURE__ */ React.createElement("span", { style: { fontFamily: "Georgia,serif", fontSize: 18, fontWeight: 700, color: C.text } }, yr), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 12, color: C.text3, fontFamily: "monospace" } }, yrProhlidky.length, " prohl\xEDdek")),
+      /* @__PURE__ */ React.createElement("div", { style: { fontFamily: "Georgia,serif", fontSize: 18, fontWeight: 700, color: C.accent } }, yrTotal.toLocaleString("cs"), " K\u010D")
+    ), yrOpen && /* @__PURE__ */ React.createElement("div", { style: { border: `1px solid ${C.border}`, borderTop: "none", borderRadius: "0 0 12px 12px", overflow: "hidden" } }, months.map((mo, mi) => {
+      const moOpen = openMonths.has(mo);
+      const moProhlidky = Object.values(grouped[yr][mo]).flat();
+      const moTotal = moProhlidky.reduce((s, p) => s + p.cena, 0);
+      const moNum = parseInt(mo.split("-")[1]);
+      const isCurrentMo = mo === `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+      const todayStr = fmtDate(now);
+      const moToDay = isCurrentMo ? moProhlidky.filter((p) => p.datum <= todayStr) : null;
+      const moToDayTotal = moToDay ? moToDay.reduce((s, p) => s + p.cena, 0) : null;
+      const days = Object.keys(grouped[yr][mo]).sort((a, b) => b.localeCompare(a));
+      return /* @__PURE__ */ React.createElement("div", { key: mo }, /* @__PURE__ */ React.createElement(
+        "div",
+        {
+          onClick: () => toggleMonth(mo),
+          style: { display: "flex", alignItems: "center", justifyContent: "space-between", padding: "11px 18px 11px 36px", background: C.surface2, borderTop: mi > 0 ? `1px solid ${C.border}` : "none", cursor: "pointer", userSelect: "none" }
+        },
+        /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 10 } }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 13, transition: "transform 0.2s", display: "inline-block", transform: moOpen ? "rotate(90deg)" : "rotate(0deg)", color: C.text3 } }, "\u25B6"), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 15, fontWeight: 600, color: C.text2 } }, MONTHS[moNum - 1]), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 11, color: C.text3, fontFamily: "monospace" } }, moProhlidky.length, " prohl\xEDdek")),
+        /* @__PURE__ */ React.createElement("div", { style: { display: "flex", flexDirection: "column", alignItems: "flex-end" } }, isCurrentMo && moToDay && moToDay.length < moProhlidky.length ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { style: { fontFamily: "Georgia,serif", fontSize: 16, fontWeight: 700, color: C.accent } }, moToDayTotal.toLocaleString("cs"), " K\u010D"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: C.accent, fontFamily: "monospace" } }, "(", moTotal.toLocaleString("cs"), " K\u010D celkem)")) : /* @__PURE__ */ React.createElement("div", { style: { fontFamily: "Georgia,serif", fontSize: 16, fontWeight: 700, color: C.accent } }, moTotal.toLocaleString("cs"), " K\u010D"))
+      ), moOpen && /* @__PURE__ */ React.createElement("div", { style: { background: C.bg } }, days.map((day, di) => {
+        const dayOpen = openDays.has(day);
+        const dayProhlidky = [...grouped[yr][mo][day]].sort((a, b) => (a.cas || "").localeCompare(b.cas || ""));
+        const dayTotal = dayProhlidky.reduce((s, p) => s + p.cena, 0);
+        const d = /* @__PURE__ */ new Date(day + "T12:00:00");
+        return /* @__PURE__ */ React.createElement("div", { key: day }, /* @__PURE__ */ React.createElement(
+          "div",
+          {
+            onClick: () => toggleDay(day),
+            style: { display: "flex", alignItems: "center", justifyContent: "space-between", padding: "9px 18px 9px 54px", background: C.surface3, borderTop: `1px solid ${C.border}`, cursor: "pointer", userSelect: "none" }
+          },
+          /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 10 } }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 11, transition: "transform 0.2s", display: "inline-block", transform: dayOpen ? "rotate(90deg)" : "rotate(0deg)", color: C.text3 } }, "\u25B6"), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 14, fontWeight: 600, color: C.text2 } }, d.getDate(), ". ", MONTHS[d.getMonth()].slice(0, 3), "."), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 11, color: C.text3, fontFamily: "monospace" } }, dayProhlidky.length, "\xD7")),
+          /* @__PURE__ */ React.createElement("div", { style: { fontFamily: "Georgia,serif", fontSize: 14, fontWeight: 700, color: C.accent } }, dayTotal.toLocaleString("cs"), " K\u010D")
+        ), dayOpen && /* @__PURE__ */ React.createElement("div", { style: { padding: "8px 12px 8px 12px", background: C.bg } }, dayProhlidky.map((p) => /* @__PURE__ */ React.createElement(ProhlidkaItem, { key: p.id, p, onEdit, showDate: false }))));
+      })));
+    })));
+  })));
+}
+function SazbyPage({ sazby, onSave, onReset, priplatky, onSavePriplatky, onResetPriplatky, domAdresa, onSaveDomAdresa }) {
+  const [vals, setVals] = useState(() => Object.fromEntries(sazby.map((s) => [s.id, s.cena])));
+  const [pVals, setPVals] = useState({ ...priplatky });
+  const [domVal, setDomVal] = useState(domAdresa || "");
+  const [testResult, setTestResult] = useState("");
+  useEffect(() => setVals(Object.fromEntries(sazby.map((s) => [s.id, s.cena]))), [sazby]);
+  useEffect(() => setPVals({ ...priplatky }), [priplatky]);
+  useEffect(() => setDomVal(domAdresa || ""), [domAdresa]);
+  return /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { style: S.sectionTitle }, "Spr\xE1va sazeb"), /* @__PURE__ */ React.createElement("div", { style: S.card }, /* @__PURE__ */ React.createElement("div", { style: S.cardTitle }, "Domovsk\xE1 adresa"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13, color: C.text2, marginBottom: 12 } }, "V\xFDchoz\xED adresa pro mapov\xE1n\xED trasy \u2013 start a c\xEDl ka\u017Ed\xE9ho dne."), /* @__PURE__ */ React.createElement(Inp, { value: domVal, onChange: (e) => setDomVal(e.target.value), placeholder: "N\xE1m\u011Bst\xED Sv. Jana 8, \xDAjezd u Brna" }), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: C.text3, marginTop: 6, fontFamily: "monospace" } }, 'Tip: zkuste r\u016Fzn\xE9 form\xE1ty \u2013 nap\u0159. "\xDAjezd u Brna 8" nebo jen "\xDAjezd u Brna"'), /* @__PURE__ */ React.createElement("div", { style: S.btnRow }, /* @__PURE__ */ React.createElement("button", { style: S.btn, onClick: () => onSaveDomAdresa(domVal) }, "Ulo\u017Eit adresu"), /* @__PURE__ */ React.createElement("button", { style: S.btnSec, onClick: async () => {
+    setTestResult("Testuji...");
+    try {
+      const url = `/geocode?query=${encodeURIComponent(domVal)}`;
+      const res = await fetch(url);
+      const data = await res.json();
+      if (data.error) {
+        setTestResult("\u2717 " + data.error);
+        return;
+      }
+      if (data.items && data.items.length) {
+        setTestResult("\u2713 Nalezeno: " + data.items[0].name);
+      } else setTestResult("\u2717 Adresa nenalezena");
+    } catch (e) {
+      setTestResult("\u2717 Server neb\u011B\u017E\xED \u2013 spus\u0165te python server.py");
+    }
+  } }, "Otestovat adresu")), testResult && /* @__PURE__ */ React.createElement("div", { style: { marginTop: 10, fontSize: 12, fontFamily: "monospace", padding: "10px 14px", borderRadius: 8, background: C.surface2, color: testResult.startsWith("\u2713") ? C.maj : testResult === "Testuji..." ? C.text2 : C.accent3 } }, testResult)), /* @__PURE__ */ React.createElement("div", { style: S.card }, /* @__PURE__ */ React.createElement("div", { style: S.cardTitle }, "P\u0159\xEDplatky"), /* @__PURE__ */ React.createElement("table", { style: { width: "100%", borderCollapse: "collapse" } }, /* @__PURE__ */ React.createElement("thead", null, /* @__PURE__ */ React.createElement("tr", null, ["P\u0159\xEDplatek", "Cena (K\u010D)"].map((h) => /* @__PURE__ */ React.createElement("th", { key: h, style: { textAlign: h === "Cena (K\u010D)" ? "right" : "left", fontFamily: "monospace", fontSize: 11, textTransform: "uppercase", letterSpacing: 2, color: C.text3, padding: "8px 12px", borderBottom: `1px solid ${C.border}` } }, h)))), /* @__PURE__ */ React.createElement("tbody", null, [
+    { key: "aukce", label: "Aukce", color: C.accent },
+    { key: "rozpocet", label: "Rychl\xFD rozpo\u010Det", color: C.accent2 },
+    { key: "asistovana", label: "Asistovan\xE1 prohl\xEDdka", color: C.accent3 }
+  ].map((p) => /* @__PURE__ */ React.createElement("tr", { key: p.key, style: { borderBottom: `1px solid ${C.border}` } }, /* @__PURE__ */ React.createElement("td", { style: { padding: "13px 12px", fontSize: 14, color: p.color, fontWeight: 600 } }, p.label), /* @__PURE__ */ React.createElement("td", { style: { padding: "13px 12px", textAlign: "right" } }, /* @__PURE__ */ React.createElement(
+    "input",
+    {
+      type: "number",
+      value: pVals[p.key] || "",
+      onChange: (e) => setPVals({ ...pVals, [p.key]: e.target.value }),
+      style: { ...S.inp, width: 110, textAlign: "right" },
+      min: 0,
+      step: 10
+    }
+  )))))), /* @__PURE__ */ React.createElement("div", { style: S.btnRow }, /* @__PURE__ */ React.createElement("button", { style: S.btn, onClick: () => onSavePriplatky(pVals) }, "Ulo\u017Eit p\u0159\xEDplatky"), /* @__PURE__ */ React.createElement("button", { style: S.btnSec, onClick: onResetPriplatky }, "Obnovit v\xFDchoz\xED"))), /* @__PURE__ */ React.createElement("div", { style: S.card }, /* @__PURE__ */ React.createElement("div", { style: S.cardTitle }, "Sazby prohl\xEDdek"), /* @__PURE__ */ React.createElement("table", { style: { width: "100%", borderCollapse: "collapse" } }, /* @__PURE__ */ React.createElement("thead", null, /* @__PURE__ */ React.createElement("tr", null, ["Typ", "Podtyp", "Cena (K\u010D)"].map((h) => /* @__PURE__ */ React.createElement("th", { key: h, style: { textAlign: h === "Cena (K\u010D)" ? "right" : "left", fontFamily: "monospace", fontSize: 11, textTransform: "uppercase", letterSpacing: 2, color: C.text3, padding: "8px 12px", borderBottom: `1px solid ${C.border}` } }, h)))), /* @__PURE__ */ React.createElement("tbody", null, sazby.map((s) => /* @__PURE__ */ React.createElement("tr", { key: s.id, style: { borderBottom: `1px solid ${C.border}` } }, /* @__PURE__ */ React.createElement("td", { style: { padding: "13px 12px" } }, /* @__PURE__ */ React.createElement(Badge, { typ: s.typ })), /* @__PURE__ */ React.createElement("td", { style: { padding: "13px 12px", fontSize: 14, color: C.text } }, s.typName, " ", " > ", " ", s.podtyp), /* @__PURE__ */ React.createElement("td", { style: { padding: "13px 12px", textAlign: "right" } }, /* @__PURE__ */ React.createElement(
+    "input",
+    {
+      type: "number",
+      value: vals[s.id] || "",
+      onChange: (e) => setVals({ ...vals, [s.id]: e.target.value }),
+      style: { ...S.inp, width: 110, textAlign: "right" },
+      min: 0,
+      step: 10
+    }
+  )))))), /* @__PURE__ */ React.createElement("div", { style: S.btnRow }, /* @__PURE__ */ React.createElement("button", { style: S.btn, onClick: () => onSave(vals) }, "Ulo\u017Eit sazby"), /* @__PURE__ */ React.createElement("button", { style: S.btnSec, onClick: onReset }, "Obnovit v\xFDchoz\xED"))));
+}
+const DEFAULT_PRIPLATKY = { aukce: 200, rozpocet: 300, asistovana: 400 };
+function App() {
+  const [page, setPage] = useState("dashboard");
+  const [prohlidky, setProhlidky] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("prohlidky") || "[]");
+    } catch {
+      return [];
+    }
+  });
+  const [sazby, setSazby] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("sazby") || "null");
+      if (!saved) return DEFAULT_SAZBY.map((s) => ({ ...s }));
+      // Merge: add any new sazby from DEFAULT that aren't in saved
+      const savedIds = new Set(saved.map(s => s.id));
+      const merged = [...saved];
+      DEFAULT_SAZBY.forEach(s => { if (!savedIds.has(s.id)) merged.push({...s}); });
+      return merged;
+    } catch {
+      return DEFAULT_SAZBY.map((s) => ({ ...s }));
+    }
+  });
+  const [priplatky, setPriplatky] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("priplatky") || "null") || { ...DEFAULT_PRIPLATKY };
+    } catch {
+      return { ...DEFAULT_PRIPLATKY };
+    }
+  });
+  const [domAdresa, setDomAdresa] = useState(() => localStorage.getItem("domAdresa") || "");
+  const [modal, setModal] = useState({ open: false, editItem: null, dateStr: null });
+  const [toast, setToast] = useState({ msg: "", visible: false, isError: false });
+  const save = (p, s, pr = priplatky) => {
+    localStorage.setItem("prohlidky", JSON.stringify(p));
+    localStorage.setItem("sazby", JSON.stringify(s));
+    localStorage.setItem("priplatky", JSON.stringify(pr));
+  };
+  const showToast = (msg, isError = false) => {
+    setToast({ msg, visible: true, isError });
+    setTimeout(() => setToast((t) => ({ ...t, visible: false })), 3e3);
+  };
+  const openAdd = (dateStr) => setModal({ open: true, editItem: null, dateStr });
+  const openEdit = (p) => setModal({ open: true, editItem: p, dateStr: null });
+  const handleSave = (data) => {
+    let next;
+    if (modal.editItem) {
+      next = prohlidky.map((p) => p.id === modal.editItem.id ? { ...p, ...data } : p);
+      showToast(`Prohl\xEDdka upravena: ${data.cislo} \u2013 ${data.cena} K\u010D`);
+    } else {
+      next = [...prohlidky, { id: Date.now(), ...data }];
+      showToast(`Prohl\xEDdka p\u0159id\xE1na: ${data.cislo} \u2013 ${data.cena} K\u010D`);
+    }
+    setProhlidky(next);
+    save(next, sazby);
+    setModal({ open: false, editItem: null, dateStr: null });
+  };
+  const handleDelete = () => {
+    const next = prohlidky.filter((p) => p.id !== modal.editItem.id);
+    setProhlidky(next);
+    save(next, sazby);
+    setModal({ open: false, editItem: null, dateStr: null });
+    showToast("Prohl\xEDdka smaz\xE1na");
+  };
+  const handleSaveSazby = (vals) => {
+    const next = sazby.map((s) => ({ ...s, cena: parseFloat(vals[s.id]) || s.cena }));
+    setSazby(next);
+    save(prohlidky, next);
+    showToast("Sazby ulo\u017Eeny \u2713");
+  };
+  const handleResetSazby = () => {
+    const next = DEFAULT_SAZBY.map((s) => ({ ...s }));
+    setSazby(next);
+    save(prohlidky, next);
+    showToast("Sazby obnoveny");
+  };
+  const handleSavePriplatky = (vals) => {
+    const next = { aukce: parseFloat(vals.aukce) || DEFAULT_PRIPLATKY.aukce, rozpocet: parseFloat(vals.rozpocet) || DEFAULT_PRIPLATKY.rozpocet, asistovana: parseFloat(vals.asistovana) || DEFAULT_PRIPLATKY.asistovana };
+    setPriplatky(next);
+    save(prohlidky, sazby, next);
+    showToast("P\u0159\xEDplatky ulo\u017Eeny \u2713");
+  };
+  const handleResetPriplatky = () => {
+    setPriplatky({ ...DEFAULT_PRIPLATKY });
+    save(prohlidky, sazby, DEFAULT_PRIPLATKY);
+    showToast("P\u0159\xEDplatky obnoveny");
+  };
+  const handleSaveDomAdresa = (addr) => {
+    setDomAdresa(addr);
+    localStorage.setItem("domAdresa", addr);
+    showToast("Domovsk\xE1 adresa ulo\u017Eena \u2713");
+  };
+  const handleExport = async () => {
+    const data = { prohlidky, sazby, priplatky, domAdresa, exportDatum: (/* @__PURE__ */ new Date()).toISOString() };
+    const json = JSON.stringify(data, null, 2);
+    const datum = /* @__PURE__ */ new Date();
+    const filename = `prohlidky_zaloha_${datum.getFullYear()}-${String(datum.getMonth() + 1).padStart(2, "0")}-${String(datum.getDate()).padStart(2, "0")}.json`;
+    if (window.showSaveFilePicker) {
+      try {
+        const fileHandle = await window.showSaveFilePicker({
+          suggestedName: filename,
+          types: [{ description: "JSON z\xE1loha", accept: { "application/json": [".json"] } }]
+        });
+        const writable = await fileHandle.createWritable();
+        await writable.write(json);
+        await writable.close();
+        showToast("Data exportov\xE1na \u2713");
+        return;
+      } catch (e) {
+        if (e.name === "AbortError") return;
+      }
+    }
+    const dataUri = "data:application/json;charset=utf-8," + encodeURIComponent(json);
+    const a = document.createElement("a");
+    a.href = dataUri;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    showToast("Data exportov\xE1na \u2713");
+  };
+  const handleImport = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const data = JSON.parse(ev.target.result);
+        if (!data.prohlidky) {
+          showToast("Neplatn\xFD soubor z\xE1lohy", true);
+          return;
+        }
+        const existingKeys = new Set(prohlidky.map((p) => `${p.cislo}_${p.datum}`));
+        const newOnly = data.prohlidky.filter((p) => !existingKeys.has(`${p.cislo}_${p.datum}`));
+        const merged = [...prohlidky, ...newOnly];
+        setProhlidky(merged);
+        if (data.sazby) setSazby(data.sazby);
+        if (data.priplatky) setPriplatky(data.priplatky);
+        if (data.domAdresa) {
+          setDomAdresa(data.domAdresa);
+          localStorage.setItem("domAdresa", data.domAdresa);
+        }
+        save(merged, data.sazby || sazby, data.priplatky || priplatky);
+        showToast(`P\u0159id\xE1no ${newOnly.length} nov\xFDch prohl\xEDdek (${data.prohlidky.length - newOnly.length} duplicit p\u0159esko\u010Deno) \u2713`);
+      } catch {
+        showToast("Chyba p\u0159i \u010Dten\xED souboru", true);
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = "";
+  };
+  const navItems = [{ key: "dashboard", label: "\u{1F4CA} P\u0159ehled" }, { key: "kalendar", label: "\u{1F4C5} Kalend\xE1\u0159" }, { key: "prohlidky", label: "\u{1F4CB} Prohl\xEDdky" }, { key: "sazby", label: "\u2699\uFE0F Sazby" }];
+  return /* @__PURE__ */ React.createElement("div", { style: S.app }, /* @__PURE__ */ React.createElement("header", { style: S.header }, /* @__PURE__ */ React.createElement("div", { style: S.logo }, "Prohl\xEDdky", /* @__PURE__ */ React.createElement("span", { style: S.logoSub }, "Poji\u0161\u0165ovac\xED syst\xE9m")), /* @__PURE__ */ React.createElement("nav", { style: S.nav }, navItems.map((n) => /* @__PURE__ */ React.createElement("button", { key: n.key, onClick: () => setPage(n.key), style: S.navBtn(page === n.key) }, n.label)))), /* @__PURE__ */ React.createElement("div", { style: S.main }, page === "dashboard" && /* @__PURE__ */ React.createElement(Dashboard, { prohlidky }), page === "kalendar" && /* @__PURE__ */ React.createElement(CalendarPage, { prohlidky, onAddClick: openAdd, onEditClick: openEdit }), page === "prohlidky" && /* @__PURE__ */ React.createElement(ProhlidkyList, { prohlidky, onEdit: openEdit }), page === "sazby" && /* @__PURE__ */ React.createElement(SazbyPage, { sazby, onSave: handleSaveSazby, onReset: handleResetSazby, priplatky, onSavePriplatky: handleSavePriplatky, onResetPriplatky: handleResetPriplatky, domAdresa, onSaveDomAdresa: handleSaveDomAdresa }), /* @__PURE__ */ React.createElement("div", { style: { ...S.card, marginTop: 32, display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" } }, /* @__PURE__ */ React.createElement("div", { style: { flex: 1, minWidth: 180 } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13, fontWeight: 600, color: C.text, marginBottom: 4 } }, "Z\xE1loha dat"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12, color: C.text3 } }, "Export ulo\u017E\xED v\u0161echna data do souboru. Import na\u010Dte data ze z\xE1lohy.")), /* @__PURE__ */ React.createElement("button", { style: { ...S.btn, padding: "10px 20px", fontSize: 13 }, onClick: handleExport }, "\u2B07 Export z\xE1lohy"), /* @__PURE__ */ React.createElement("label", { style: { ...S.btnSec, padding: "10px 20px", fontSize: 13, cursor: "pointer", borderRadius: 9, display: "inline-block" } }, "\u2B06 Import z\xE1lohy", /* @__PURE__ */ React.createElement("input", { type: "file", accept: ".json", onChange: handleImport, style: { display: "none" } })))), /* @__PURE__ */ React.createElement(
+    ProhlidkaModal,
+    {
+      open: modal.open,
+      editItem: modal.editItem,
+      sazby,
+      priplatky,
+      domAdresa,
+      selectedDateStr: modal.dateStr,
+      onClose: () => setModal({ open: false, editItem: null, dateStr: null }),
+      onSave: handleSave,
+      onDelete: handleDelete
+    }
+  ), /* @__PURE__ */ React.createElement(Toast, { msg: toast.msg, visible: toast.visible, isError: toast.isError }));
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(App));
+ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(App));
+</script>
+</body>
+</html>
