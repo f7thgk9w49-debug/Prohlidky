@@ -9,36 +9,7 @@
 <style>* { margin:0; padding:0; box-sizing:border-box; } body { background:#0a0a0f; }</style>
 </head>
 <body>
-<style>
-#login-overlay{position:fixed;inset:0;background:#0a0a0f;display:flex;align-items:center;justify-content:center;z-index:99999;font-family:sans-serif;}
-</style>
-<div id="login-overlay">
-  <div style="background:#141418;border:1px solid #2a2a3a;border-radius:14px;padding:40px;width:100%;max-width:360px;box-shadow:0 24px 64px rgba(0,0,0,0.8);">
-    <div style="font-family:Georgia,serif;font-size:24px;font-weight:700;color:#f5c842;margin-bottom:8px;">Prohl&#237;dky</div>
-    <div style="font-size:13px;color:#606078;margin-bottom:28px;">Poji&#353;&#357;ovac&#237; syst&#233;m</div>
-    <div style="font-size:12px;color:#9898b8;margin-bottom:8px;text-transform:uppercase;letter-spacing:1.5px;">Heslo</div>
-    <input id="pass-input" type="password" placeholder="Zadejte heslo..."
-      style="width:100%;background:#22222e;border:1.5px solid #3a3a50;border-radius:9px;color:#eeeef8;font-size:15px;padding:12px 14px;outline:none;box-sizing:border-box;margin-bottom:8px;"
-      onkeydown="if(event.key==='Enter')checkPass()">
-    <div id="pass-error" style="color:#f87171;font-size:12px;margin-bottom:10px;min-height:18px;"></div>
-    <button onclick="checkPass()"
-      style="width:100%;background:#f5c842;border:none;border-radius:9px;color:#000;font-size:15px;font-weight:700;padding:13px;cursor:pointer;">
-      P&#345;ihl&#225;sit se
-    </button>
-  </div>
-</div>
-<script>
-function hashPass(s){let h=0;for(let i=0;i<s.length;i++){h=Math.imul(31,h)+s.charCodeAt(i)|0;}return Math.abs(h).toString(36);}
-var CORRECT=hashPass('Prohlidky2026');
-var AUTH_KEY='prohlidky_auth_v4';
-function unlock(){var el=document.getElementById('login-overlay');if(el)el.remove();}
-function checkPass(){
-  var val=document.getElementById('pass-input').value;
-  if(hashPass(val)===CORRECT){localStorage.setItem(AUTH_KEY,CORRECT);unlock();}
-  else{document.getElementById('pass-error').textContent='Nespr&#225;vn&#233; heslo';document.getElementById('pass-input').select();}
-}
-if(localStorage.getItem(AUTH_KEY)===CORRECT){document.addEventListener('DOMContentLoaded',unlock);}
-</script>
+
 <div id="root"></div>
 <script>
 const { useState, useEffect, useRef } = React;
@@ -130,9 +101,9 @@ const S = {
   btnRow: { display: "flex", gap: 12, marginTop: 22, flexWrap: "wrap", alignItems: "center" },
   // modal
   overlay: { position: "fixed", inset: 0, background: "rgba(0,0,0,0.8)", zIndex: 200, display: "flex", alignItems: "center", justifyContent: "center", padding: 24, backdropFilter: "blur(8px)" },
-  modal: { background: C.surface, border: `1px solid ${C.border2}`, borderRadius: 14, padding: 30, width: "100%", maxWidth: 540, maxHeight: "92vh", overflowY: "auto", boxShadow: "0 24px 64px rgba(0,0,0,0.8)" },
+  modal: { background: C.surface, border: `1px solid ${C.border2}`, borderRadius: 14, padding: 18, width: "100%", maxWidth: 540, maxHeight: "95vh", overflowY: "auto", boxShadow: "0 24px 64px rgba(0,0,0,0.8)" },
   modalTitle: { fontFamily: "Georgia,serif", fontSize: 22, fontWeight: 700, marginBottom: 22, color: C.text },
-  formGrid: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 18 },
+  formGrid: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 14 },
   formFull: { gridColumn: "1 / -1" }
 };
 function Inp({ id, type = "text", value, onChange, placeholder, readOnly, maxLength, pattern, style: extra }) {
@@ -377,7 +348,7 @@ function CalendarPage({ prohlidky, onAddClick, onEditClick }) {
   };
   const selStr = selDate ? fmtDate(selDate) : null;
   const dayProhlidky = selStr ? prohlidky.filter((p) => p.datum === selStr).sort((a, b) => (a.cas || "").localeCompare(b.cas || "")) : [];
-  return /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 22, flexWrap: "wrap", gap: 10 } }, /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 8 } }, /* @__PURE__ */ React.createElement(Sel, { value: month, onChange: (e) => setCalDate(new Date(year, parseInt(e.target.value), 1)), style: { width: "auto", minWidth: 110 } }, MONTHS.map((m, i) => /* @__PURE__ */ React.createElement("option", { key: i, value: i }, m))), /* @__PURE__ */ React.createElement(Sel, { value: year, onChange: (e) => setCalDate(new Date(parseInt(e.target.value), month, 1)), style: { width: "auto", minWidth: 85 } }, years().map((y) => /* @__PURE__ */ React.createElement("option", { key: y, value: y }, y)))), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: 8 } }, /* @__PURE__ */ React.createElement("button", { onClick: () => setCalDate(new Date(year, month - 1, 1)), style: { ...S.btnSec, padding: "8px 14px", fontSize: 18 } }, "<"), /* @__PURE__ */ React.createElement("button", { onClick: () => setCalDate(/* @__PURE__ */ new Date()), style: { ...S.btnSec, padding: "8px 14px", fontSize: 13 } }, "Dnes"), /* @__PURE__ */ React.createElement("button", { onClick: () => setCalDate(new Date(year, month + 1, 1)), style: { ...S.btnSec, padding: "8px 14px", fontSize: 18 } }, ">"))), /* @__PURE__ */ React.createElement("div", { style: { ...S.card, padding: 16 } }, /* @__PURE__ */ React.createElement("div", { style: { display: "grid", gridTemplateColumns: "repeat(7,1fr)", gap: 4 } }, DAYS.map((d) => /* @__PURE__ */ React.createElement("div", { key: d, style: { textAlign: "center", fontFamily: "monospace", fontSize: 11, color: C.text3, padding: "8px 4px", textTransform: "uppercase", letterSpacing: 1 } }, d)), Array.from({ length: firstDow }).map((_, i) => /* @__PURE__ */ React.createElement("div", { key: "e" + i, style: { minHeight: 80, background: C.surface2, borderRadius: 8, opacity: 0.2 } })), Array.from({ length: daysInMonth }).map((_, i) => {
+  return /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 22, flexWrap: "wrap", gap: 10 } }, /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 8 } }, /* @__PURE__ */ React.createElement(Sel, { value: month, onChange: (e) => setCalDate(new Date(year, parseInt(e.target.value), 1)), style: { width: "auto", minWidth: 110 } }, MONTHS.map((m, i) => /* @__PURE__ */ React.createElement("option", { key: i, value: i }, m))), /* @__PURE__ */ React.createElement(Sel, { value: year, onChange: (e) => setCalDate(new Date(parseInt(e.target.value), month, 1)), style: { width: "auto", minWidth: 85 } }, years().map((y) => /* @__PURE__ */ React.createElement("option", { key: y, value: y }, y)))), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: 8 } }, /* @__PURE__ */ React.createElement("button", { onClick: () => setCalDate(new Date(year, month - 1, 1)), style: { ...S.btnSec, padding: "8px 14px", fontSize: 18 } }, "<"), /* @__PURE__ */ React.createElement("button", { onClick: () => setCalDate(/* @__PURE__ */ new Date()), style: { ...S.btnSec, padding: "8px 14px", fontSize: 13 } }, "Dnes"), /* @__PURE__ */ React.createElement("button", { onClick: () => setCalDate(new Date(year, month + 1, 1)), style: { ...S.btnSec, padding: "8px 14px", fontSize: 18 } }, ">"))), /* @__PURE__ */ React.createElement("div", { style: { ...S.card, padding: 8 } }, /* @__PURE__ */ React.createElement("div", { style: { display: "grid", gridTemplateColumns: "repeat(7,1fr)", gap: 2 } }, DAYS.map((d) => /* @__PURE__ */ React.createElement("div", { key: d, style: { textAlign: "center", fontFamily: "monospace", fontSize: 9, color: C.text3, padding: "4px 2px", textTransform: "uppercase", letterSpacing: 0 } }, d)), Array.from({ length: firstDow }).map((_, i) => /* @__PURE__ */ React.createElement("div", { key: "e" + i, style: { minHeight: 60, background: C.surface2, borderRadius: 6, opacity: 0.2 } })), Array.from({ length: daysInMonth }).map((_, i) => {
     const day = i + 1;
     const ds = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
     const isTod = today.getFullYear() === year && today.getMonth() === month && today.getDate() === day;
@@ -388,9 +359,9 @@ function CalendarPage({ prohlidky, onAddClick, onEditClick }) {
       {
         key: day,
         onClick: () => setSelDate(/* @__PURE__ */ new Date(ds + "T12:00:00")),
-        style: { minHeight: 80, background: isSel ? C.accentDim : C.surface2, border: `1.5px solid ${isSel || isTod ? C.accent : C.border}`, borderRadius: 8, padding: 8, cursor: "pointer", transition: "all 0.15s" }
+        style: { minHeight: 60, background: isSel ? C.accentDim : C.surface2, border: `1.5px solid ${isSel || isTod ? C.accent : C.border}`, borderRadius: 6, padding: 4, cursor: "pointer", transition: "all 0.15s" }
       },
-      /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13, fontWeight: 600, color: isTod ? "#000" : C.text2, background: isTod ? C.accent : "transparent", width: isTod ? 24 : void 0, height: isTod ? 24 : void 0, borderRadius: isTod ? "50%" : void 0, display: isTod ? "flex" : "block", alignItems: "center", justifyContent: "center", marginBottom: 4 } }, day),
+      /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13, fontWeight: 600, color: isTod ? "#000" : C.text2, background: isTod ? C.accent : "transparent", width: isTod ? 20 : void 0, height: isTod ? 20 : void 0, borderRadius: isTod ? "50%" : void 0, display: isTod ? "flex" : "block", alignItems: "center", justifyContent: "center", marginBottom: 4 } }, day),
       evts.slice(0, 3).map((p) => /* @__PURE__ */ React.createElement("div", { key: p.id, style: { fontSize: 10, padding: "2px 4px", borderRadius: 3, marginBottom: 2, background: `${TYP_COLOR[p.typ]}22`, color: TYP_COLOR[p.typ], fontFamily: "monospace", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, p.cislo)),
       evts.length > 3 && /* @__PURE__ */ React.createElement("div", { style: { fontSize: 10, color: C.text3, fontFamily: "monospace" } }, "+", evts.length - 3)
     );
